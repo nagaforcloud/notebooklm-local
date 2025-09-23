@@ -15,7 +15,7 @@ MODEL_N_GPU_LAYERS = 1          # Offload to GPU via Metal
 MODEL_ROPE_SCALING = True       # Required for longer contexts
 
 # Embedding model (still lightweight)
-EMBEDDING_MODEL_NAME = "BAAI/bge-micro-v2"
+EMBEDDING_MODEL_NAME = "BAAI/bge-small-en-v1.5"
 EMBEDDING_SIZE = 384
 
 # Chunking
@@ -23,4 +23,4 @@ CHUNK_SIZE = 512                # Qwen handles longer context better
 CHUNK_OVERLAP = 64
 
 # App
-APP_TITLE = "Local NotebookLM (Qwen3 Backend)"
+APP_TITLE = "Local RAG & Notebook Application"

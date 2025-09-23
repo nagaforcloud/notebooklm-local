@@ -1,22 +1,22 @@
 # Core inference with Metal acceleration (Apple Silicon)
-llama-cpp-python[metal]==0.2.79
+llama-cpp-python==0.3.16
 
 # Lightweight document parsing
 pymupdf==1.24.11        # For PDFs (fast & efficient on M1)
 python-docx==0.8.11     # For DOCX files
 
 # Embeddings (lightweight models)
-sentence-transformers==2.5.1  # For bge-micro-v2 or all-MiniLM-L6-v2
-torch==2.2.1                # Required by sentence-transformers
-transformers==4.40.0        # Hugging Face transformers
+sentence-transformers>=2.5.1  # For bge-micro-v2 or all-MiniLM-L6-v2
+torch>=2.6.0                # Required by sentence-transformers
+transformers>=4.40.0        # Hugging Face transformers
 
 # UI
-streamlit==1.32.2           # Simple, fast web UI
+streamlit>=1.32.2           # Simple, fast web UI
 
 # Utilities
-tqdm==4.66.4                # Progress bars
-numpy==1.26.4               # Array operations
-pydantic==2.7.1             # Config/data validation
+tqdm>=4.66.4                # Progress bars
+numpy>=1.26.4               # Array operations
+pydantic>=2.7.1             # Config/data validation
 
 # Optional: Local TTS (audio summaries)
 pyttsx3==2.90               # No internet needed; works offline (fallback)

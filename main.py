@@ -35,7 +35,16 @@ def load_notebooks():
         for item in os.listdir(NOTEBOOKS_DIR):
             item_path = os.path.join(NOTEBOOKS_DIR, item)
             if os.path.isdir(item_path):
-                notebooks.append(item)
+                # Try to read the notebook name from metadata
+                metadata_path = os.path.join(item_path, "metadata.json")
+                try:
+                    with open(metadata_path, "r") as f:
+                        metadata = json.load(f)
+                        notebook_name = metadata.get("name", item)
+                except:
+                    # If metadata file doesn't exist or is invalid, use the ID
+                    notebook_name = item
+                notebooks.append({"id": item, "name": notebook_name})
     return notebooks
 
 # Function to create a new notebook
@@ -147,12 +156,25 @@ with st.sidebar:
     
     # Notebook selection
     if st.session_state.notebooks:
-        selected_notebook = st.selectbox(
+        # Create lists for display names and IDs
+        notebook_names = [nb["name"] for nb in st.session_state.notebooks]
+        notebook_ids = [nb["id"] for nb in st.session_state.notebooks]
+        
+        # Find the index of the currently selected notebook
+        current_index = 0
+        if st.session_state.current_notebook:
+            for i, nb_id in enumerate(notebook_ids):
+                if nb_id == st.session_state.current_notebook:
+                    current_index = i
+                    break
+        
+        selected_index = st.selectbox(
             "Select Notebook",
-            st.session_state.notebooks,
-            index=st.session_state.notebooks.index(st.session_state.current_notebook) if st.session_state.current_notebook in st.session_state.notebooks else 0
+            range(len(notebook_names)),
+            format_func=lambda i: notebook_names[i],
+            index=current_index
         )
-        st.session_state.current_notebook = selected_notebook
+        st.session_state.current_notebook = notebook_ids[selected_index]
     else:
         st.info("No notebooks yet. Create one above!")
 

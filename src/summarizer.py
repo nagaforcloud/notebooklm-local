@@ -22,23 +22,38 @@ class Summarizer:
         
         return summary
     
-    def summarize_chunks(self, chunks, save_to_disk=True):
-        """Summarize a list of chunks"""
+    def summarize_chunks(self, chunks, save_to_disk=True, max_chunks=10):
+        """Summarize a list of chunks, handling large documents by selecting relevant chunks"""
         # Extract text from chunks
         if isinstance(chunks[0], dict) and 'text' in chunks[0]:
             texts = [chunk['text'] for chunk in chunks]
         else:
             texts = chunks
         
-        context = texts
+        # Limit the number of chunks to avoid exceeding context window
+        if len(texts) > max_chunks:
+            # Select a representative sample of chunks
+            # For now, we'll take the first and last few chunks, plus some from the middle
+            if len(texts) > max_chunks * 2:
+                # Take first quarter, middle, and last quarter
+                quarter = max_chunks // 4
+                selected_texts = texts[:quarter] + texts[len(texts)//2-quarter:len(texts)//2+quarter] + texts[-quarter:]
+            else:
+                # Take evenly spaced chunks
+                step = len(texts) // max_chunks
+                selected_texts = [texts[i] for i in range(0, len(texts), step)][:max_chunks]
+        else:
+            selected_texts = texts
+        
+        context = selected_texts
         question = "Summarize this document in 3–5 sentences."
         
         summary = self.rag.ask(question, context)
         
         if save_to_disk:
             # Save with a portion of the first chunk as identifier
-            identifier = texts[0][:50].replace(" ", "_").replace("/", "_") if texts else "chunks"
-            self._save_summary("\n\n".join(texts), summary, identifier)
+            identifier = selected_texts[0][:50].replace(" ", "_").replace("/", "_") if selected_texts else "chunks"
+            self._save_summary("\n\n".join(selected_texts), summary, identifier)
         
         return summary
     
