@@ -33,7 +33,7 @@ REQUIREMENTS_FILE = ROOT_DIR / "requirements.txt"
 MODELS = {
     "qwen3": {
         "name": "Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
-        "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.en.bin",  # Placeholder - need correct URL
+        "url": "https://huggingface.co/Qwen/Qwen3-4B-Instruct-GGUF/resolve/main/qwen3-4b-instruct-q4_k_m.gguf",  # Updated with correct Qwen3 URL
         "size": "2.4GB",
         "checksum": None  # Will be added when we have the correct model
     },
@@ -202,8 +202,9 @@ def download_file(url, destination, expected_size=None):
         return False
 
 def download_models():
-    """Download required models."""
-    print("🤖 Downloading models...")
+    \"\"\"Download required models.\"\"\"
+    print(\"🤖 Downloading models...\")
+    print(\"   Note: Embedding model (BAAI/bge-micro-v2) will be downloaded automatically by sentence-transformers when first used\")
     
     # Create models directory if it doesn't exist
     MODELS_DIR.mkdir(parents=True, exist_ok=True)
@@ -212,15 +213,16 @@ def download_models():
     total_models = len(MODELS)
     
     for model_key, model_info in MODELS.items():
-        model_path = MODELS_DIR / model_info["name"]
-        print(f"\n[{success_count + 1}/{total_models}] {model_info['name']} ({model_info['size']})")
+        model_path = MODELS_DIR / model_info[\"name\"]
+        print(f\"\\n[{success_count + 1}/{total_models}] {model_info['name']} ({model_info['size']})\")
         
-        if download_file(model_info["url"], model_path):
+        if download_file(model_info[\"url\"], model_path):
             success_count += 1
         else:
-            print(f"   ⚠️  Failed to download {model_info['name']}")
+            print(f\"   ⚠️  Failed to download {model_info['name']}\")
     
-    print(f"\n✅ Downloaded {success_count}/{total_models} models")
+    print(f\"\\n✅ Downloaded {success_count}/{total_models} models\")
+    print(\"   (Embedding model will be downloaded on first use)\")
     return success_count == total_models
 
 def verify_llama_metal_support():

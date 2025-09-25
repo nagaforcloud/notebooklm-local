@@ -6,6 +6,14 @@
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP_DIR="$(dirname "$SCRIPT_DIR")"
 
+# Verify we're looking in the correct directory
+if [ ! -f "$APP_DIR/main.py" ]; then
+    echo "⚠️  Warning: main.py not found in expected location: $APP_DIR"
+    echo "Current working directory: $(pwd)"
+    echo "Script directory: $SCRIPT_DIR"
+    echo "App directory: $APP_DIR"
+fi
+
 # Configuration
 PID_FILE="$APP_DIR/app.pid"
 LOG_FILE="$APP_DIR/logs/app.log"

@@ -6,6 +6,15 @@
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP_DIR="$(dirname "$SCRIPT_DIR")"
 
+# Verify we're in the correct directory by checking for main.py
+if [ ! -f "$APP_DIR/main.py" ]; then
+    echo "Error: main.py not found in expected location: $APP_DIR"
+    echo "Current working directory: $(pwd)"
+    echo "Script directory: $SCRIPT_DIR"
+    echo "App directory: $APP_DIR"
+    exit 1
+fi
+
 # Configuration
 PID_FILE="$APP_DIR/app.pid"
 LOG_FILE="$APP_DIR/logs/app.log"
@@ -37,6 +46,9 @@ nohup python -m streamlit run main.py \\
     --server.port 8501 \\
     --server.headless true \\
     --logger.level info \\
+    --server.address 127.0.0.1 \\
+    --server.enableCORS false \\
+    --server.enableXsrfProtection false \\
     > "$LOG_FILE" 2> "$ERROR_LOG_FILE" &
 
 # Save the PID
@@ -57,6 +69,7 @@ if ps -p "$APP_PID" > /dev/null 2>&1; then
 else
     echo "❌ Failed to start the application"
     echo "Check the error log: $ERROR_LOG_FILE"
+    echo "Check main.py exists: $(if [ -f "$APP_DIR/main.py" ]; then echo 'YES'; else echo 'NO'; fi)"
     rm -f "$PID_FILE"
     exit 1
 fi
