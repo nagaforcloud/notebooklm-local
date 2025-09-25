@@ -1,0 +1,13 @@
+name: Find Arguments
+description: Identify key arguments and counterarguments in the text
+prompt: |
+  Analyze the following text and identify the main arguments presented.
+  For each argument, also identify potential counterarguments or weaknesses.
+  
+  Text: {{context}}
+  Focus Question: {{query}}
+variables:
+  - context
+  - query
+hotkey: Ctrl+A
+category: analysis

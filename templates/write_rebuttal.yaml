@@ -1,0 +1,13 @@
+name: Write Rebuttal
+description: Craft a well-structured rebuttal to arguments
+prompt: |
+  Based on the arguments and counterarguments identified, write a clear rebuttal.
+  Address each main argument with evidence and reasoning.
+  
+  Arguments: {{summary}}
+  Original Text: {{context}}
+variables:
+  - summary
+  - context
+hotkey: Ctrl+R
+category: writing

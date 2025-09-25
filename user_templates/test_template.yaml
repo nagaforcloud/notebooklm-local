@@ -1,0 +1,7 @@
+category: testing
+description: A test template for validation
+hotkey: Ctrl+T
+name: Test Template
+prompt: 'Summarize the following: {{context}}'
+variables:
+- context

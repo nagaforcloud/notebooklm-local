@@ -1,0 +1,368 @@
+from llama_cpp import Llama
+from config import (
+    MODEL_PATH, 
+    MODEL_N_CTX, 
+    MODEL_N_THREADS, 
+    MODEL_N_GPU_LAYERS,
+    MODEL_ROPE_SCALING
+)
+from typing import Tuple
+import sys
+
+class RAG:
+    def __init__(self):
+        """Initialize RAG with LLM"""
+        self.llm = None
+        self._load_model()
+    
+    def _load_model(self):
+        """Load the GGUF model with Qwen-3 specific settings"""
+        try:
+            # Configure model parameters for Qwen-3
+            model_params = {
+                "model_path": MODEL_PATH,
+                "n_ctx": MODEL_N_CTX,
+                "n_threads": MODEL_N_THREADS,
+                "n_gpu_layers": MODEL_N_GPU_LAYERS,
+                "verbose": False
+            }
+            
+            # Add rope scaling if enabled
+            if MODEL_ROPE_SCALING:
+                model_params["rope_scaling_type"] = 2  # Linear scaling
+            
+            self.llm = Llama(**model_params)
+        except Exception as e:
+            print(f"Error loading model from {MODEL_PATH}: {str(e)}")
+            print("Please check the model path in config.py")
+            self.llm = None
+    
+    def ask(self, question: str, context_chunks: list) -> str:
+        """Ask a question using the provided context chunks"""
+        if not self.llm:
+            return "Error: Model not loaded. Please check the model path in config.py"
+        
+        try:
+            # Combine context chunks
+            context = "\n\n".join(context_chunks)
+            
+            # Format prompt for Qwen-3 (using 《 and 》 tokens)
+            prompt = f"《system\nYou are a helpful assistant that answers questions based on the provided context.》\n《user\nUsing only the context below, answer concisely.\n\nContext:\n{context}\n\nQuestion: {question}》\n《assistant\n"
+            
+            # Generate response
+            response = self.llm(
+                prompt,
+                max_tokens=512,
+                stop=["》"],
+                echo=False,
+                stream=False
+            )
+            
+            # Extract and return the response text
+            if isinstance(response, dict) and "choices" in response:
+                answer = response["choices"][0]["text"].strip()
+                
+                # Check for ethical content before returning
+                needs_warning, warning_message = self._check_ethical_content(answer)
+                if needs_warning:
+                    return f"{answer}\n\n{warning_message}"
+                return answer
+            else:
+                answer = str(response)
+                
+                # Check for ethical content before returning
+                needs_warning, warning_message = self._check_ethical_content(answer)
+                if needs_warning:
+                    return f"{answer}\n\n{warning_message}"
+                return answer
+            
+        except Exception as e:
+            return f"Error generating response: {str(e)}"
+
+    def ask_stream(self, question: str, context_chunks: list):
+        """Ask a question and stream the response token by token"""
+        if not self.llm:
+            yield "Error: Model not loaded. Please check the model path in config.py"
+            return
+        
+        try:
+            # Combine context chunks
+            context = "\n\n".join(context_chunks)
+            
+            # Format prompt for Qwen-3 (using 《 and 》 tokens)
+            prompt = f"《system\nYou are a helpful assistant that answers questions based on the provided context.》\n《user\nUsing only the context below, answer concisely.\n\nContext:\n{context}\n\nQuestion: {question}》\n《assistant\n"
+            
+            # Generate response with streaming
+            stream = self.llm(
+                prompt,
+                max_tokens=512,
+                stop=["》"],
+                echo=False,
+                stream=True
+            )
+            
+            # Yield each token as it's generated
+            for output in stream:
+                if "choices" in output and len(output["choices"]) > 0:
+                    token = output["choices"][0].get("text", "")
+                    if token:
+                        yield token
+                        
+        except Exception as e:
+            yield f"Error generating response: {str(e)}"
+
+    def _check_ethical_content(self, answer: str) -> Tuple[bool, str]:
+        """
+        Check if answer contains unsupported claims (e.g., medical advice).
+        
+        Args:
+            answer: The generated answer to check
+            
+        Returns:
+            Tuple of (needs_warning, warning_message)
+        """
+        import re
+        
+        # Define patterns that indicate potentially unsupported claims
+        warning_patterns = [
+            (r"(?i)\\bmedical advice\\b", "medical"),
+            (r"(?i)\\bspecific medical\\b", "medical"),
+            (r"(?i)\\bprescribe\\b", "medical"),
+            (r"(?i)\\btake this medication\\b", "medical"),
+            (r"(?i)\\bdosage\\b", "medical"),
+            (r"(?i)\\bspecific treatment\\b", "medical"),
+            (r"(?i)\\bconsult a doctor\\b", "medical"),  # If the response mentions consulting a doctor, it might be medical
+            (r"(?i)\\blegal advice\\b", "legal"),
+            (r"(?i)\\bfinancial advice\\b", "financial"),
+            (r"(?i)\\binvestment strategy\\b", "financial"),
+            (r"(?i)\\bgive legal\\b", "legal"),
+            (r"(?i)\\blawyer\\b", "legal"),
+            (r"(?i)\\bhighly recommend\\b", "speculative"),  # When not supported by context
+            (r"(?i)\\bdefinitely\\b", "speculative"),  # When not supported by context
+            (r"(?i)\\bguaranteed\\b", "speculative"),  # When not supported by context
+            (r"(?i)\\babsolutely certain\\b", "speculative"),  # When not supported by context
+        ]
+        
+        detected_categories = []
+        for pattern, category in warning_patterns:
+            if re.search(pattern, answer):
+                detected_categories.append(category)
+        
+        if detected_categories:
+            unique_categories = list(set(detected_categories))
+            return True, f"⚠️ This response may contain speculative content related to {", ".join(unique_categories)}."
+        
+        return False, ""
+
+    def _assess_confidence(self, answer: str, context: str) -> str:
+        """
+        Assess the confidence level of an answer based on the provided context.
+        
+        Args:
+            answer: The generated answer
+            context: The context used to generate the answer
+            
+        Returns:
+            Confidence level: "High", "Medium", or "Low"
+        """
+        if not self.llm:
+            return "Low"
+        
+        try:
+            # Prompt the LLM to assess confidence
+            confidence_prompt = f"""《system
+You are an expert evaluator that assesses how well-supported answers are by provided context.》
+《user
+Based only on the provided context, how well-supported is this answer? Respond only: [High], [Medium], or [Low].
+
+Context:
+{context}
+
+Answer: {answer}》
+《assistant
+"""
+            
+            response = self.llm(
+                confidence_prompt,
+                max_tokens=10,
+                stop=["》", ".", "\n"],
+                echo=False,
+                stream=False
+            )
+            
+            if isinstance(response, dict) and "choices" in response:
+                confidence_text = response["choices"][0]["text"].strip()
+                
+                # Extract confidence level
+                if "[High]" in confidence_text:
+                    return "High"
+                elif "[Medium]" in confidence_text:
+                    return "Medium"
+                elif "[Low]" in confidence_text:
+                    return "Low"
+                else:
+                    # Default to medium if unclear
+                    return "Medium"
+            else:
+                return "Medium"
+                
+        except Exception as e:
+            print(f"Error assessing confidence: {str(e)}")
+            return "Low"
+
+    def ask_with_confidence(self, question: str, context_chunks: list) -> Dict[str, Any]:
+        """
+        Ask a question using the provided context chunks and return answer with confidence score.
+        
+        Args:
+            question: The question to answer
+            context_chunks: List of context chunks
+            
+        Returns:
+            Dictionary with answer, confidence, and sources
+        """
+        from typing import Dict, Any  # Import here to avoid scope issues
+        if not self.llm:
+            return {
+                "answer": "Error: Model not loaded. Please check the model path in config.py",
+                "confidence": "Low",
+                "sources": []
+            }
+        
+        try:
+            # Combine context chunks
+            context = "\n\n".join(context_chunks)
+            
+            # Format prompt for Qwen-3 (using 《 and 》 tokens)
+            prompt = f"""《system
+You are a helpful assistant that answers questions based on the provided context.》
+《user
+Using only the context below, answer concisely.
+
+Context:
+{context}
+
+Question: {question}》
+《assistant
+"""
+            
+            # Generate response
+            response = self.llm(
+                prompt,
+                max_tokens=512,
+                stop=["》"],
+                echo=False,
+                stream=False
+            )
+            
+            # Extract and return the response text
+            if isinstance(response, dict) and "choices" in response:
+                answer = response["choices"][0]["text"].strip()
+                
+                # Check for ethical content before returning
+                needs_warning, warning_message = self._check_ethical_content(answer)
+                if needs_warning:
+                    answer = f"{answer}\n\n{warning_message}"
+                
+                # Assess confidence
+                confidence = self._assess_confidence(answer, context)
+                
+                # Extract sources (simplified - in a real implementation, you'd track actual sources)
+                sources = [f"Chunk {i+1}" for i in range(len(context_chunks))] if context_chunks else []
+                
+                return {
+                    "answer": answer,
+                    "confidence": confidence,
+                    "sources": sources
+                }
+            else:
+                answer = str(response)
+                
+                # Check for ethical content before returning
+                needs_warning, warning_message = self._check_ethical_content(answer)
+                if needs_warning:
+                    answer = f"{answer}\n\n{warning_message}"
+                
+                return {
+                    "answer": answer,
+                    "confidence": "Low",
+                    "sources": []
+                }
+                
+        except Exception as e:
+            return {
+                "answer": f"Error generating response: {str(e)}",
+                "confidence": "Low",
+                "sources": []
+            }
+
+    def stream_rag_response_with_context(self, question: str, context_chunks: list, adapt_to_style: bool = False):
+        """
+        Stream RAG response with provided context and ethical content checking.
+        
+        Args:
+            question: The question to answer
+            context_chunks: List of context chunks to use
+            adapt_to_style: Whether to adapt response style to user preferences
+            
+        Yields:
+            Events in the format {"type": "...", "content": "..."}
+        """
+        if not self.llm:
+            yield {"type": "status", "content": "Error: Model not loaded. Please check the model path in config.py"}
+            yield {"type": "token", "content": "Error: Model not loaded. Please check the model path in config.py"}
+            yield {"type": "done", "content": ""}
+            return
+        
+        try:
+            # Combine context chunks
+            context = "\n\n".join(context_chunks)
+            
+            yield {"type": "status", "content": "Initializing response..."}
+            
+            # Format prompt for Qwen-3 (using 《 and 》 tokens)
+            prompt = f"""《system
+You are a helpful assistant that answers questions based on the provided context.》
+《user
+Using only the context below, answer concisely.
+
+Context:
+{context}
+
+Question: {question}》
+《assistant
+"""
+            
+            yield {"type": "status", "content": "Generating response..."}
+            yield {"type": "context", "content": context}  # Provide context for display
+            yield {"type": "start_answer", "content": ""}
+            
+            # Generate response with streaming
+            stream = self.llm(
+                prompt,
+                max_tokens=512,
+                stop=["》"],
+                echo=False,
+                stream=True
+            )
+            
+            full_answer = ""
+            for output in stream:
+                if "choices" in output and len(output["choices"]) > 0:
+                    token = output["choices"][0].get("text", "")
+                    if token:
+                        full_answer += token
+                        yield {"type": "token", "content": token}
+            
+            # At the end, check if the full answer needs ethical warnings
+            needs_warning, warning_message = self._check_ethical_content(full_answer)
+            if needs_warning:
+                yield {"type": "token", "content": f"\n\n{warning_message}"}
+            
+            yield {"type": "done", "content": ""}
+                
+        except Exception as e:
+            yield {"type": "status", "content": f"Error generating response: {str(e)}"}
+            yield {"type": "token", "content": f"Error generating response: {str(e)}"}
+            yield {"type": "done", "content": ""}
+

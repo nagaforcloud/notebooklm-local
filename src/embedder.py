@@ -34,6 +34,18 @@ class Embedder:
     
     def embed_chunks(self, chunks):
         """Generate embeddings for text chunks"""
+        if not chunks:  # Handle empty input
+            self.embeddings = np.array([])  # Return empty array
+            self.chunks = []
+            
+            # Store in RudraDB or disk
+            if self.storage_type == "rudra_db":
+                self._store_in_rudra_db()
+            else:
+                self._store_on_disk()
+            
+            return self.embeddings
+            
         texts = [chunk['text'] for chunk in chunks]
         self.embeddings = self.model.encode(texts)
         self.chunks = chunks
@@ -70,13 +82,31 @@ class Embedder:
                 self.chunks = json.load(f)
     
     def retrieve_similar(self, query, top_k=3):
-        """Retrieve top_k similar chunks for a query"""
+        """Retrieve top_k similar chunks for a query with dynamic context sizing"""
         # Load from disk if needed
         if self.embeddings is None or self.chunks is None:
             self._load_from_disk()
             
-        if self.embeddings is None or self.chunks is None:
+        if self.embeddings is None or self.chunks is None or len(self.embeddings) == 0:
             return []  # No embeddings available
+        
+        # Determine context size based on query complexity
+        from src.query_complexity import determine_context_size
+        dynamic_top_k = determine_context_size(query)
+        
+        # Override with session state if available (for UI settings)
+        try:
+            import streamlit as st
+            if hasattr(st.session_state, 'max_context_size'):
+                dynamic_top_k = min(dynamic_top_k, st.session_state.max_context_size)
+        except:
+            pass  # If Streamlit is not available, use dynamic sizing
+        
+        # Ensure top_k is within reasonable bounds (1-10)
+        dynamic_top_k = max(1, min(10, dynamic_top_k))
+        
+        # Log the decision
+        print(f"Query complexity: {dynamic_top_k} → retrieving {dynamic_top_k} chunks")
         
         # Generate query embedding
         query_embedding = self.model.encode(query)
@@ -85,11 +115,18 @@ class Embedder:
         similarities = []
         for i, embedding in enumerate(self.embeddings):
             sim = cosine_similarity(query_embedding, embedding)
+            # Ensure sim is a scalar value
+            if hasattr(sim, '__len__') and len(sim) == 1:
+                sim = float(sim[0])
+            elif hasattr(sim, '__len__') and len(sim) > 1:
+                sim = float(sim[0]) if hasattr(sim, '__getitem__') else float(sim)
+            else:
+                sim = float(sim)
             similarities.append((sim, i))
         
         # Sort by similarity and get top_k
-        similarities.sort(reverse=True)
-        top_indices = [idx for _, idx in similarities[:top_k]]
+        similarities.sort(key=lambda x: x[0], reverse=True)
+        top_indices = [idx for _, idx in similarities[:dynamic_top_k]]
         
         # Return the text of top chunks
         return [self.chunks[i]['text'] for i in top_indices]

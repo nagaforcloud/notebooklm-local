@@ -10,6 +10,22 @@ sentence-transformers>=2.5.1  # For bge-micro-v2 or all-MiniLM-L6-v2
 torch>=2.6.0                # Required by sentence-transformers
 transformers>=4.40.0        # Hugging Face transformers
 
+# Clustering for You Model
+scikit-learn>=1.3.0         # For topic clustering
+
+# NLP for knowledge graph
+nltk>=3.8.1                 # For tokenization and POS tagging
+
+# YAML processing for Obsidian sync
+PyYAML>=6.0                 # For YAML frontmatter
+
+# Audio processing for voice input/output
+SpeechRecognition>=3.10.0   # For speech-to-text
+pyttsx3==2.90               # For text-to-speech (fallback)
+pyaudio>=0.2.11             # For audio recording
+whispercpp>=0.0.17          # For offline speech-to-text
+piper-tts>=1.3.0            # For offline text-to-speech
+
 # UI
 streamlit>=1.32.2           # Simple, fast web UI
 
@@ -17,6 +33,3 @@ streamlit>=1.32.2           # Simple, fast web UI
 tqdm>=4.66.4                # Progress bars
 numpy>=1.26.4               # Array operations
 pydantic>=2.7.1             # Config/data validation
-
-# Optional: Local TTS (audio summaries)
-pyttsx3==2.90               # No internet needed; works offline (fallback)

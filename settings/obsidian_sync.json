@@ -1,0 +1,17 @@
+{
+  "vault_path": "/Users/nagashankar/Documents/Obsidian",
+  "enabled": true,
+  "sync_on_startup": true,
+  "auto_save_summaries": false,
+  "parse_links": true,
+  "create_backlinks": true,
+  "last_sync": null,
+  "file_extensions": [
+    ".md"
+  ],
+  "ignored_files": [
+    ".obsidian",
+    ".git",
+    ".DS_Store"
+  ]
+}

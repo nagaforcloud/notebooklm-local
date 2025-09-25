@@ -18,6 +18,15 @@ All processing happens **locally** — no data leaves your device.
 
 ## 🌟 Features
 
+### ✨ Enhanced UX Features
+- **Copy-to-Clipboard**: Easily copy AI responses with one click
+- **Improved Markdown Rendering**: Better formatting for AI responses
+- **Feedback Collection**: Send bug reports and feature requests directly from the app
+- **Update Checking**: Optional update notifications from GitHub
+- **Changelog Modal**: See what's new when updating versions
+
+See [UX Features Documentation](UX_FEATURES.md) for detailed information.
+
 | Feature | Description |
 |--------|-------------|
 | 📂 Document Ingestion | Parse PDF/TXT/DOCX into clean text chunks |
@@ -28,8 +37,10 @@ All processing happens **locally** — no data leaves your device.
 | 🔍 RAG Engine | Retrieve relevant chunks → prompt LLM locally |
 | 📝 Summarization | Auto-summarize each document after upload |
 | 📚 Notebook Management | Create, delete, switch between notebooks |
-| 🎧 Audio Output | Optional: TTS summary using pyttsx3 |
-| 🖥️ UI | Streamlit-based web interface |
+| 🎧 Voice Interface | Optional: TTS summary using Piper or pyttsx3 |
+| 🔌 Extensible | Plugin system for custom functionality |
+| 🔒 Privacy First | All processing happens locally |
+| 🛠️ Setup Automation | Automated setup with idempotent design |
 
 ## 🧱 System Architecture
 
@@ -38,20 +49,44 @@ graph TD
     A[User Interface] --> B[Document Ingestion]
     A --> C[RAG Engine]
     A --> D[Notebook Management]
+    A --> E[Voice Interface]
+    A --> F[Plugin System]
     
-    B --> E[PDF/TXT/DOCX Parser]
-    E --> F[Text Chunking]
-    F --> G[Embedding Generation]
-    G --> H[Vector Storage]
+    B --> G[PDF/TXT/DOCX Parser]
+    G --> H[Text Chunking]
+    H --> I[Embedding Generation]
+    I --> J[Vector Storage]
     
-    C --> I[Query Processing]
-    I --> J[Embedding Search]
-    J --> H
-    J --> K[LLM Inference]
-    K --> A
+    C --> K[Query Processing]
+    K --> L[Embedding Search]
+    L --> J
+    L --> M[LLM Inference]
+    M --> A
     
-    D --> L[Notebook Creation]
-    D --> M[Notebook Switching]
+    D --> N[Notebook Creation]
+    D --> O[Notebook Switching]
+    
+    E --> P[Speech-to-Text]
+    E --> Q[Text-to-Speech]
+    
+    F --> R[Plugin Loading]
+    F --> S[Plugin Hooks]
+    
+    subgraph "Offline Processing"
+        G
+        H
+        I
+        J
+        K
+        L
+        M
+        N
+        O
+        P
+        Q
+        R
+        S
+    end
 ```
 
 ## 🚀 Quick Start
@@ -62,28 +97,51 @@ graph TD
 - Python 3.9 or higher
 - 16GB+ RAM recommended
 
-### Installation
+### Automated Setup (Recommended)
 
-1. **Clone the repository:**
-   ```bash
-   git clone https://github.com/yourusername/notebooklm-local.git
-   cd notebooklm-local
-   ```
+The easiest way to get started is with the automated setup script:
 
-2. **Create a virtual environment:**
+```bash
+# Clone the repository
+git clone https://github.com/yourusername/notebooklm-local.git
+cd notebooklm-local
+
+# Run the automated setup
+./scripts/setup_notebooklm.sh
+```
+
+This script will:
+1. Create a virtual environment
+2. Install all Python dependencies
+3. Download required models
+4. Verify system compatibility
+5. Provide detailed status updates
+
+### Manual Setup
+
+If you prefer manual setup:
+
+1. **Create a virtual environment:**
    ```bash
    python -m venv venv
    source venv/bin/activate  # On Windows: venv\Scripts\activate
    ```
 
-3. **Install dependencies:**
+2. **Install dependencies:**
    ```bash
    pip install -r requirements.txt
    ```
 
-4. **Download the Qwen-3 model:**
+3. **Download models:**
    - Download `Qwen3-4B-Instruct-2507-Q4_K_M.gguf` from Hugging Face
-   - Place it in the `models/` directory
+   - Place in `models/` directory
+   - Download Piper voice model from GitHub
+   - Place in `models/` directory
+
+4. **Verify setup:**
+   ```bash
+   python scripts/verify_requirements.py
+   ```
 
 ### Usage
 
@@ -109,20 +167,47 @@ graph TD
    - Ask questions in the chat interface
    - Get answers grounded in your sources
 
+## 🛠️ Setup Automation
+
+NotebookLM includes a comprehensive setup automation system that handles all installation steps:
+
+### Features:
+- **System Checks**: Verifies macOS (Apple Silicon) with sufficient RAM
+- **Python Packages**: Installs all required dependencies from `requirements.txt`
+- **Model Downloads**: Retrieves LLM, TTS, and STT models automatically
+- **Metal Support**: Verifies Apple Silicon acceleration for llama.cpp
+- **Idempotent**: Safe to re-run multiple times without side effects
+
+For detailed information about the setup automation, see [SETUP_AUTOMATION.md](SETUP_AUTOMATION.md).
+
 ## 📁 Project Structure
 
 ```
 notebooklm-local/
 ├── README.md              # This file
 ├── PROJECT_SPEC.md        # Project specification
+├── SETUP_AUTOMATION.md    # Setup automation documentation
 ├── requirements.txt       # Python dependencies
 ├── main.py               # Streamlit entry point
 ├── config.py             # Paths and model settings
+├── scripts/              # Setup and maintenance scripts
+│   ├── setup.py              # Python setup automation
+│   ├── setup_notebooklm.sh   # Shell setup script
+│   └── verify_requirements.py # Dependency verification
 ├── src/
 │   ├── ingest.py         # Load & split documents
 │   ├── embedder.py       # Generate/store embeddings
 │   ├── rag.py            # Query + LLM interface
 │   ├── summarizer.py     # Summarize with LLM
+│   ├── privacy.py        # Secure deletion and expiry
+│   ├── you_model.py      # Personal AI behavior modeling
+│   ├── graph_visualization.py # Knowledge graph visualization
+│   ├── obsidian_sync.py  # Obsidian vault sync
+│   ├── voice_utils.py    # Voice I/O processing
+│   ├── template_manager.py # Prompt template system
+│   ├── workflow_engine.py # Template workflow chaining
+│   ├── plugin_manager.py # Plugin loading and execution
+│   ├── knowledge_graph.py # Knowledge graph extraction
 │   └── utils.py          # Helper functions
 ├── models/               # LLM models (not included in repo)
 │   └── Qwen3-4B-Instruct-2507-Q4_K_M.gguf
@@ -134,7 +219,8 @@ notebooklm-local/
 │       └── chunks.json
 ├── uploads/              # Temporary upload directory
 ├── summaries/            # Generated summaries
-└── piper/                # Optional: TTS (not implemented)
+├── piper/                # Optional: TTS (not implemented)
+└── plugins/              # User-extendable plugins
 ```
 
 ## ⚙️ Configuration

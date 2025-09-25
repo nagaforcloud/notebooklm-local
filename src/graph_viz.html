@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Knowledge Graph Visualization</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: Arial, sans-serif;
+            background-color: #f5f5f5;
+        }
+        #graph-container {
+            width: 100%;
+            height: 600px;
+            border: 1px solid #ddd;
+            background-color: white;
+            outline: none; /* Remove default focus outline since we have custom ones */
+        }
+        #info-panel {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            width: 300px;
+            background-color: rgba(255, 255, 255, 0.9);
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            padding: 10px;
+            font-size: 12px;
+            display: none;
+            z-index: 10;
+        }
+        #search-box {
+            margin: 10px;
+            padding: 10px;
+            background-color: white;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            display: flex;
+            align-items: center;
+        }
+        #search-input {
+            width: 70%;
+            padding: 5px;
+            border: 1px solid #999;
+            border-radius: 3px;
+        }
+        #search-button, #reset-button {
+            padding: 5px 10px;
+            margin-left: 5px;
+            border: 1px solid #999;
+            border-radius: 3px;
+            background-color: #f0f0f0;
+        }
+        .node circle {
+            cursor: pointer;
+            stroke: #fff;
+            stroke-width: 1.5px;
+        }
+        .node text {
+            cursor: pointer;
+            pointer-events: none;
+            font-size: 10px;
+        }
+        .link {
+            stroke: #999;
+            stroke-opacity: 0.6;
+            stroke-width: 1px;
+        }
+        .link-text {
+            font-size: 8px;
+            fill: #666;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <div id="search-box" role="search" aria-label="Knowledge Graph Search">
+        <label for="search-input" style="display: none;">Search for entities:</label>
+        <input type="text" id="search-input" placeholder="Search for entities..." 
+               aria-label="Search for entities in the knowledge graph" 
+               role="searchbox" 
+               accesskey="s">
+        <button id="search-button" aria-label="Search graph for entities">Search</button>
+        <button id="reset-button" aria-label="Reset graph view">Reset View</button>
+    </div>
+    <div id="graph-container" 
+         role="region" 
+         aria-label="Interactive Knowledge Graph Visualization" 
+         aria-describedby="graph-description"
+         tabindex="0">
+        <div id="graph-description" style="display: none;">
+            Interactive knowledge graph showing relationships between entities extracted from documents. 
+            Nodes represent entities and edges represent relationships.
+            Use mouse to drag nodes, scroll to zoom, and click on nodes to see related information.
+        </div>
+    </div>
+    <div id="info-panel" 
+         role="complementary" 
+         aria-label="Entity Information Panel"
+         style="display: none;"></div>
+
+    <script>
+        // Graph data will be injected here
+        const graphData = {{GRAPH_DATA}};
+
+        // Set up SVG dimensions
+        const width = document.getElementById('graph-container').clientWidth;
+        const height = document.getElementById('graph-container').clientHeight;
+
+        // Create SVG container
+        const svg = d3.select("#graph-container")
+            .append("svg")
+            .attr("width", width)
+            .attr("height", height);
+
+        // Create zoom behavior
+        const zoom = d3.zoom()
+            .scaleExtent([0.1, 8])
+            .on("zoom", (event) => {
+                container.attr("transform", event.transform);
+            });
+
+        svg.call(zoom);
+
+        // Create container for graph elements
+        const container = svg.append("g");
+
+        // Extract nodes and links from triples
+        const nodes = new Map();
+        const links = [];
+
+        graphData.forEach(triple => {
+            // Add subject node
+            if (!nodes.has(triple.s)) {
+                nodes.set(triple.s, { id: triple.s, label: triple.s, type: "entity" });
+            }
+            
+            // Add object node
+            if (!nodes.has(triple.o)) {
+                nodes.set(triple.o, { id: triple.o, label: triple.o, type: "entity" });
+            }
+            
+            // Add link
+            links.push({
+                source: triple.s,
+                target: triple.o,
+                predicate: triple.p,
+                sentence: triple.sentence
+            });
+        });
+
+        // Convert map to array
+        const nodeArray = Array.from(nodes.values());
+
+        // Create force simulation
+        const simulation = d3.forceSimulation(nodeArray)
+            .force("link", d3.forceLink(links).id(d => d.id).distance(100))
+            .force("charge", d3.forceManyBody().strength(-300))
+            .force("center", d3.forceCenter(width / 2, height / 2))
+            .force("collision", d3.forceCollide().radius(30));
+
+        // Create links with accessibility classes
+        const link = container.append("g")
+            .attr("class", "links")
+            .selectAll("line")
+            .data(links)
+            .enter()
+            .append("line")
+            .attr("class", "link")
+            .attr("stroke", "#999")
+            .attr("stroke-opacity", 0.6)
+            .attr("stroke-width", 1);
+
+        // Create link labels with accessibility classes
+        const linkText = container.append("g")
+            .attr("class", "link-texts")
+            .selectAll("text")
+            .data(links)
+            .enter()
+            .append("text")
+            .attr("class", "link-text")
+            .text(d => d.predicate)
+            .attr("font-size", "10px")
+            .attr("fill", "#666");
+
+        // Create nodes with accessibility classes
+        const node = container.append("g")
+            .attr("class", "nodes")
+            .selectAll("circle")
+            .data(nodeArray)
+            .enter()
+            .append("circle")
+            .attr("class", "node")
+            .attr("r", 10)
+            .attr("fill", "#4299e1")
+            .attr("tabindex", 0)
+            .attr("role", "button")
+            .attr("aria-label", d => `Entity: ${d.label}`)
+            .attr("aria-describedby", "graph-description")
+            .call(d3.drag()
+                .on("start", dragstarted)
+                .on("drag", dragged)
+                .on("end", dragended));
+
+        // Create node labels with accessibility
+        const nodeText = container.append("g")
+            .attr("class", "node-texts")
+            .selectAll("text")
+            .data(nodeArray)
+            .enter()
+            .append("text")
+            .attr("class", "node")
+            .text(d => d.label)
+            .attr("font-size", "10px")
+            .attr("dx", 12)
+            .attr("dy", 4)
+            .attr("tabindex", 0)
+            .attr("role", "button")
+            .attr("aria-label", d => `Entity: ${d.label}`)
+            .attr("aria-describedby", "graph-description");
+
+        // Update positions on each tick
+        simulation.on("tick", () => {
+            link
+                .attr("x1", d => d.source.x)
+                .attr("y1", d => d.source.y)
+                .attr("x2", d => d.target.x)
+                .attr("y2", d => d.target.y);
+
+            linkText
+                .attr("x", d => (d.source.x + d.target.x) / 2)
+                .attr("y", d => (d.source.y + d.target.y) / 2);
+
+            node
+                .attr("cx", d => d.x)
+                .attr("cy", d => d.y);
+
+            nodeText
+                .attr("x", d => d.x)
+                .attr("y", d => d.y);
+        });
+
+        // Drag functions
+        function dragstarted(event, d) {
+            if (!event.active) simulation.alphaTarget(0.3).restart();
+            d.fx = d.x;
+            d.fy = d.y;
+        }
+
+        function dragged(event, d) {
+            d.fx = event.x;
+            d.fy = event.y;
+        }
+
+        function dragended(event, d) {
+            if (!event.active) simulation.alphaTarget(0);
+            d.fx = null;
+            d.fy = null;
+        }
+
+        // Node click handler
+        node.on("click", (event, d) => {
+            showNodeInfo(d);
+        });
+
+        nodeText.on("click", (event, d) => {
+            showNodeInfo(d);
+        });
+        
+        // Add keyboard support to nodes
+        node.on("keydown", (event, d) => {
+            if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                showNodeInfo(d);
+            }
+        });
+        
+        nodeText.on("keydown", (event, d) => {
+            if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                showNodeInfo(d);
+            }
+        });
+        function showNodeInfo(node) {
+            const infoPanel = document.getElementById('info-panel');
+            infoPanel.style.display = 'block';
+            infoPanel.setAttribute('aria-hidden', 'false');
+            
+            // Find related triples
+            const relatedTriples = graphData.filter(triple => 
+                triple.s === node.id || triple.o === node.id
+            );
+            
+            let html = `<h3>${node.label}</h3>`;
+            html += `<p><strong>Related Facts:</strong></p><ul role="list">`;
+            
+            relatedTriples.forEach(triple => {
+                if (triple.s === node.id) {
+                    html += `<li role="listitem">${triple.s} <strong>${triple.p}</strong> ${triple.o}</li>`;
+                } else {
+                    html += `<li role="listitem">${triple.o} <strong>is ${triple.p}</strong> by ${triple.s}</li>`;
+                }
+            });
+            
+            html += `</ul>`;
+            infoPanel.innerHTML = html;
+            
+            // Make panel focusable for screen readers
+            infoPanel.setAttribute('tabindex', '-1');
+            infoPanel.focus();
+        }
+
+        // Hide info panel when clicking elsewhere
+        document.addEventListener('click', (event) => {
+            const infoPanel = document.getElementById('info-panel');
+            const isClickInsideGraph = document.getElementById('graph-container').contains(event.target);
+            const isClickOnNode = event.target.tagName === 'circle' || event.target.tagName === 'text';
+            
+            if (!isClickOnNode && isClickInsideGraph) {
+                infoPanel.style.display = 'none';
+                infoPanel.setAttribute('aria-hidden', 'true');
+            }
+        });
+        
+        // Also handle Escape key to close info panel
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') {
+                const infoPanel = document.getElementById('info-panel');
+                infoPanel.style.display = 'none';
+                infoPanel.setAttribute('aria-hidden', 'true');
+            }
+        });
+
+        // Search functionality
+        document.getElementById('search-button').addEventListener('click', () => {
+            const searchTerm = document.getElementById('search-input').value.toLowerCase();
+            if (!searchTerm) return;
+            
+            // Highlight nodes that match the search term
+            node.attr("fill", d => 
+                d.label.toLowerCase().includes(searchTerm) ? "#e53e3e" : "#4299e1"
+            );
+            
+            nodeText.attr("font-weight", d => 
+                d.label.toLowerCase().includes(searchTerm) ? "bold" : "normal"
+            );
+        });
+
+        // Reset view
+        document.getElementById('reset-button').addEventListener('click', () => {
+            document.getElementById('search-input').value = '';
+            node.attr("fill", "#4299e1");
+            nodeText.attr("font-weight", "normal");
+        });
+
+        // Handle window resize
+        window.addEventListener('resize', () => {
+            const newWidth = document.getElementById('graph-container').clientWidth;
+            const newHeight = document.getElementById('graph-container').clientHeight;
+            
+            svg.attr("width", newWidth)
+               .attr("height", newHeight);
+            
+            simulation.force("center", d3.forceCenter(newWidth / 2, newHeight / 2));
+            simulation.alpha(0.3).restart();
+        });
+    </script>
+</body>
+</html>

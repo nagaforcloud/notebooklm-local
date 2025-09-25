@@ -1,4 +1,5 @@
 from src.rag import RAG
+from src.you_model import you_model
 import os
 import json
 from datetime import datetime
@@ -8,21 +9,29 @@ class Summarizer:
         """Initialize summarizer with RAG interface"""
         self.rag = RAG()
     
-    def summarize_text(self, text, save_to_disk=True):
+    def summarize_text(self, text, save_to_disk=True, adapt_to_style=False):
         """Summarize a single text document"""
         # For very long texts, we might need to chunk them
         # But for summarization, we'll try to use the full text
         context = [text]
-        question = "Summarize this document in 3–5 sentences."
         
-        summary = self.rag.ask(question, context)
+        # Adjust summary length based on user preference
+        preferred_length = you_model.profile["preferred_length"]
+        if preferred_length == "short":
+            question = "Summarize this document in 1-2 sentences."
+        elif preferred_length == "long":
+            question = "Summarize this document in 5-7 sentences."
+        else:
+            question = "Summarize this document in 3-5 sentences."
+        
+        summary = self.rag.ask(question, context, adapt_to_style)
         
         if save_to_disk:
             self._save_summary(text, summary, "full_text")
         
         return summary
     
-    def summarize_chunks(self, chunks, save_to_disk=True, max_chunks=10):
+    def summarize_chunks(self, chunks, save_to_disk=True, max_chunks=10, adapt_to_style=False):
         """Summarize a list of chunks, handling large documents by selecting relevant chunks"""
         # Extract text from chunks
         if isinstance(chunks[0], dict) and 'text' in chunks[0]:
@@ -46,9 +55,17 @@ class Summarizer:
             selected_texts = texts
         
         context = selected_texts
-        question = "Summarize this document in 3–5 sentences."
         
-        summary = self.rag.ask(question, context)
+        # Adjust summary length based on user preference
+        preferred_length = you_model.profile["preferred_length"]
+        if preferred_length == "short":
+            question = "Summarize this document in 1-2 sentences."
+        elif preferred_length == "long":
+            question = "Summarize this document in 5-7 sentences."
+        else:
+            question = "Summarize this document in 3-5 sentences."
+        
+        summary = self.rag.ask(question, context, adapt_to_style)
         
         if save_to_disk:
             # Save with a portion of the first chunk as identifier

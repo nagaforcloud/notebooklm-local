@@ -15,12 +15,18 @@ MODEL_N_GPU_LAYERS = 1          # Offload to GPU via Metal
 MODEL_ROPE_SCALING = True       # Required for longer contexts
 
 # Embedding model (still lightweight)
-EMBEDDING_MODEL_NAME = "BAAI/bge-small-en-v1.5"
+EMBEDDING_MODEL_NAME = "BAAI/bge-micro-v2"
 EMBEDDING_SIZE = 384
 
 # Chunking
 CHUNK_SIZE = 512                # Qwen handles longer context better
 CHUNK_OVERLAP = 64
 
+# Plugins
+ENABLE_PLUGINS = True          # Set to True to enable plugin system
+
 # App
 APP_TITLE = "Local RAG & Notebook Application"
+
+# Version
+VERSION = "1.0.0"
